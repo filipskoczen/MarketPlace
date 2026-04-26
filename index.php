@@ -38,28 +38,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $nazwa = $_POST['nazwa'];
         $opis = $_POST['opis'];
         $cena = $_POST['cena'];
-        if ($nazwa === '' || $opis === '' || $cena <= 0) {
-            $blad = 'Wypelnij poprawnie wszystkie pola.';
-            $strona = 'dodaj';
-        } else {
-            $conn->query("INSERT INTO produkty (nazwa, opis, cena, user_id) VALUES ('$nazwa', '$opis', $cena, {$_SESSION['user_id']})");
-            $msg = 'Produkt dodany.';
-            $strona = 'produkty';
-        }
+        $conn->query("INSERT INTO produkty (nazwa, opis, cena, user_id) VALUES ('$nazwa', '$opis', $cena, {$_SESSION['user_id']})");
+        $msg = 'Produkt dodany.';
+        $strona = 'produkty';
     }
     elseif ($akcja === 'kup' && isset($_SESSION['user_id'])) {
-        $pid = $_POST['produkt_id'];
-        $p = $conn->query("SELECT user_id, status FROM produkty WHERE id = $pid")->fetch_assoc();
-        if (!$p) {
-            $blad = 'Produkt nie istnieje.';
-        } elseif ($p['status'] === 'sprzedany') {
-            $blad = 'Produkt jest juz sprzedany.';
-        } elseif ($p['user_id'] == $_SESSION['user_id']) {
-            $blad = 'Nie mozesz kupic wlasnego produktu.';
-        } else {
-            $conn->query("INSERT INTO zakupy (produkt_id, kupujacy_id) VALUES ($pid, {$_SESSION['user_id']})");
-            $conn->query("UPDATE produkty SET status = 'sprzedany' WHERE id = $pid");
+        $pid = (int)$_POST['produkt_id'];
+        $uid = (int)$_SESSION['user_id'];
+        $conn->query("UPDATE produkty SET status = 'sprzedany' WHERE id = $pid AND status = 'dostepny' AND user_id <> $uid");
+        if ($conn->affected_rows === 1) {
+            $conn->query("INSERT INTO zakupy (produkt_id, kupujacy_id) VALUES ($pid, $uid)");
             $msg = 'Produkt kupiony.';
+        } else {
+            $blad = 'Nie mozna kupic tego produktu.';
         }
         $strona = 'produkty';
     }
@@ -101,7 +92,7 @@ $zalogowany = isset($_SESSION['user_id']);
 
     <?php if ($strona === 'logowanie' && !$zalogowany): ?>
         <h1>Logowanie</h1>
-        <form method="post">
+        <form method="post" onsubmit="return walidujLogowanie()">
             <input type="hidden" name="akcja" value="logowanie">
             <label>Login:</label>
             <input type="text" name="login" required>
@@ -113,14 +104,14 @@ $zalogowany = isset($_SESSION['user_id']);
 
     <?php elseif ($strona === 'rejestracja' && !$zalogowany): ?>
         <h1>Rejestracja</h1>
-        <form method="post">
+        <form method="post" onsubmit="return walidujRejestracje()">
             <input type="hidden" name="akcja" value="rejestracja">
             <label>Login:</label>
-            <input type="text" name="login" required>
+            <input type="text" name="login" id="regLogin" required>
             <label>Email:</label>
-            <input type="email" name="email" required>
+            <input type="email" name="email" id="regEmail" required>
             <label>Haslo:</label>
-            <input type="password" name="haslo" required>
+            <input type="password" name="haslo" id="regHaslo" required>
             <button type="submit">Zarejestruj sie</button>
         </form>
         <p>Masz juz konto? <a href="?strona=logowanie">Zaloguj sie</a></p>
